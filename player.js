@@ -402,6 +402,33 @@
     if (event.pointerType !== 'mouse') retryAutoplay(event);
   });
 
+  // 在没有用户手势的前提下，把所有可能被放行的时机都试一遍：
+  // 微信内核就绪、页面重新可见、从后台返回、窗口获得焦点、触摸开始。
+  function autoUnlock() {
+    if (!audioBlocked || (!cue && !musicWanted)) return;
+    if (cue === 'opening') {
+      const elapsed = Math.max(0, (performance.now() - cueStartedAt) / 1000);
+      audio.currentTime = Number.isFinite(audio.duration) ? Math.min(elapsed, Math.max(0, audio.duration - .05)) : elapsed;
+    }
+    audioBlocked = false;
+    void startAudio();
+  }
+  const wechatUnlock = () => {
+    autoUnlock();
+    setTimeout(autoUnlock, 120);
+    setTimeout(autoUnlock, 600);
+  };
+  document.addEventListener('WeixinJSBridgeReady', wechatUnlock, false);
+  if (window.WeixinJSBridge) {
+    try { window.WeixinJSBridge.invoke('getNetworkType', {}, wechatUnlock); } catch { wechatUnlock(); }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) autoUnlock(); });
+  window.addEventListener('pageshow', autoUnlock);
+  window.addEventListener('focus', autoUnlock);
+  document.addEventListener('touchstart', autoUnlock, {passive: true});
+  setTimeout(autoUnlock, 700);
+  setTimeout(autoUnlock, 2200);
+
   function pickMusic(file) {
     musicRequest += 1;
     const previous = musicUrl;
