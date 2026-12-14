@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#071220">
+  <title>圣诞树 · 雪人开场</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="vendor/three.min.js"></script>
+  <script defer src="effects.js"></script>
+  <script defer src="choreography.js"></script>
+  <script defer src="snowmen-intro.js"></script>
+  <script defer src="tree.js"></script>
+  <script defer src="player.js"></script>
+  <script defer src="vendor/vision-runtime.js"></script>
+  <script defer src="hands.js"></script>
+</head>
+<body data-scene="ready" data-code="shown" data-layout="code" data-backdrop="trails">
+  <header class="masthead">
+    <div class="header-actions music-actions" role="group" aria-label="背景音乐">
+      <button class="quiet" id="choose-audio" type="button"><span aria-hidden="true">♫</span> 换歌</button>
+      <button class="quiet" id="play" type="button" aria-label="播放音乐" title="播放音乐"><span id="play-icon" aria-hidden="true">▷</span></button>
+      <button class="quiet" id="restore-music" type="button" hidden>恢复原曲</button>
+      <input id="audio-file" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac,.opus" hidden>
+    </div>
+    <div class="header-actions">
+      <button class="quiet replay" id="replay-opening" type="button" hidden><span aria-hidden="true">↺</span> 重放开场</button>
+      <button class="quiet" id="toggle-code" aria-pressed="true" aria-controls="code-stream" type="button">隐藏代码</button>
+      <button class="quiet" id="open-editor" type="button" aria-haspopup="dialog">祝福语</button>
+      <button class="quiet" id="open-photos" type="button">挂照片</button>
+      <button class="quiet" id="gesture-toggle" type="button" aria-pressed="false">手势控制</button>
+      <select class="backdrop-select" id="backdrop" aria-label="背景">
+        <option value="trails">夜空星轨</option><option value="aurora">极光</option><option value="ember">暖光雪夜</option><option value="moon">月雾</option><option value="nebula">紫色星云</option>
+      </select>
+    </div>
+    <div class="scene-controls" id="scene-controls" hidden>
+      <div class="palettes" role="group" aria-label="圣诞树配色">
+        <button type="button" class="swatch" data-theme="pine" aria-label="松枝翡翠" aria-pressed="true" style="--swatch:#85eec4" title="松枝翡翠"></button>
+        <button type="button" class="swatch" data-theme="rose" aria-label="蔷薇粉" aria-pressed="false" style="--swatch:#ff9cc7" title="蔷薇粉"></button>
+        <button type="button" class="swatch" data-theme="ice" aria-label="冰川蓝" aria-pressed="false" style="--swatch:#83d9ff" title="冰川蓝"></button>
+        <button type="button" class="swatch" data-theme="gold" aria-label="琥珀金" aria-pressed="false" style="--swatch:#ffd47f" title="琥珀金"></button>
+        <button type="button" class="swatch" data-theme="violet" aria-label="暮雪紫" aria-pressed="false" style="--swatch:#c4a3ff" title="暮雪紫"></button>
+      </div>
+      <button class="quiet" id="auto-view" type="button" aria-pressed="true"><span class="on-dot"></span> 自动环游</button>
+      <button class="quiet" id="reset-view" type="button" aria-label="重置视角" title="重置视角">↺</button>
+      <button class="quiet" id="scatter-tree" type="button" aria-pressed="false">散开</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="atmosphere" aria-hidden="true"><i></i><i></i></div>
+    <div class="studio">
+      <section class="stream code-stream" id="code-stream" aria-label="场景代码">
+        <div class="code-window" aria-label="粒子树场景代码节选"><div class="code-track" id="code-track" aria-hidden="true"></div></div>
+      </section>
+
+      <section class="stage" aria-label="3D 圣诞场景">
+        <canvas id="tree" role="img" aria-label="3D 粒子圣诞树。方向键旋转，加号和减号缩放" tabindex="0"></canvas>
+        <canvas class="fireworks" id="fireworks" aria-hidden="true" hidden></canvas>
+        <div id="christmas-title" class="christmas-title" role="heading" aria-level="1" aria-label="Merry Christmas 2026" hidden>
+          <svg class="christmas-script" viewBox="0 0 389 74" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path pathLength="1" d="M5 52 C18 51 27 21 37 16 C41 16 36 31 30 45 C44 34 50 18 58 15 C61 15 56 31 50 45 C64 31 73 14 81 15 C86 17 69 37 71 47 C73 54 83 45 88 40 C98 32 100 38 94 41 C91 43 87 44 85 43 C83 51 93 51 104 42 L111 33 C108 39 105 44 102 49 C109 41 114 34 118 35 C122 35 117 41 124 40 L132 33 C130 39 126 45 124 49 C132 41 137 34 141 35 C144 35 141 42 148 40 C151 38 154 34 157 34 C155 41 145 50 151 50 C158 49 166 40 170 34 C163 50 151 69 145 66 C138 62 156 54 170 47" />
+            <path pathLength="1" d="M216 22 C220 10 209 11 200 17 C191 23 181 35 181 44 C181 55 194 55 205 48 C214 42 220 30 225 21 C231 11 235 14 229 23 C220 36 212 43 208 51 C215 44 222 36 227 36 C231 37 222 48 226 49 C232 49 239 42 244 35 L236 49 C245 39 250 34 253 36 C255 38 251 42 257 40 L262 35 C259 41 254 49 259 49 C265 48 271 38 276 34 C274 41 268 43 269 48 C271 53 280 49 284 43 L298 26 L285 46 C281 55 293 47 300 40 C304 36 308 34 311 35 C307 40 305 44 302 48 C309 42 316 35 320 35 C323 37 318 42 315 47 C323 42 330 35 334 36 C337 38 328 47 332 49 C337 50 342 42 347 38 C354 33 359 37 355 43 C351 49 342 53 342 48 C342 43 349 38 355 38 L350 46 C348 52 356 50 362 43 L371 34 C368 39 372 42 371 46 C367 53 357 51 361 47 C365 43 372 49 383 42" transform="translate(-3 0)" />
+            <path class="christmas-marks" pathLength="1" d="M264 30 l.7 -.8 M279 36 Q291 32 303 34 M5 59 Q46 64 112 55 M250 56 Q298 61 337 54" />
+          </svg>
+          <span class="christmas-year">2026</span>
+        </div>
+        <p class="scene-fallback" id="scene-fallback" hidden>此浏览器暂时无法显示 3D 场景。</p>
+        <p class="scene-hint" id="scene-hint" hidden>拖动旋转 · 滚轮缩放</p>
+      </section>
+    </div>
+    <p id="player-error" class="player-error" role="status" hidden></p>
+    <p id="gesture-status" class="gesture-status" role="status" hidden></p>
+  </main>
+
+  <section id="greeting-opening" class="greeting-opening" aria-label="祝福信" hidden>
+    <button id="greeting-envelope" class="greeting-envelope" type="button" aria-controls="greeting-letter">
+      <span class="envelope-art" aria-hidden="true"><i></i><b>❄</b></span>
+      <span>拆开祝福信</span>
+    </button>
+    <div id="greeting-letter" class="greeting-letter" hidden>
+      <article id="letter" class="letter" tabindex="-1" aria-label="信件正文"></article>
+      <button id="finish-letter" class="greeting-continue" type="button">读完了 <span aria-hidden="true">↗</span></button>
+    </div>
+  </section>
+
+  <dialog class="editor" id="message-editor" aria-labelledby="editor-title">
+    <form id="message-form">
+      <header><h2 id="editor-title">祝福语</h2><button class="quiet" id="close-editor" type="button">关闭</button></header>
+      <label for="message-input">圣诞寄语</label>
+      <textarea id="message-input" rows="7" maxlength="1500" placeholder="写给想念的人，也可以写给自己。"></textarea>
+      <label class="wish-option"><input id="place-envelope" type="checkbox"> 用祝福信作为开场</label>
+      <div class="editor-actions">
+        <button class="quiet" id="default-message" type="button">使用示例</button>
+        <button class="editor-primary" id="save-message" type="submit">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="editor" id="photo-editor" aria-labelledby="photos-title">
+    <header><h2 id="photos-title">挂照片</h2><button class="quiet" id="close-photos" type="button">完成</button></header>
+    <input id="photo-file" type="file" accept="image/*" multiple hidden>
+    <div class="photo-actions">
+      <button id="choose-photos" class="editor-primary" type="button">选择照片</button>
+      <span id="photo-count" aria-live="polite">已选 0 张</span>
+    </div>
+    <p id="photo-error" role="status" hidden></p>
+    <ul id="photo-list" class="photo-list"></ul>
+  </dialog>
+  <dialog class="photo-viewer" id="photo-viewer" aria-label="照片预览">
+    <figure>
+      <button id="return-photo" type="button" aria-label="收回照片"><img id="enlarged-photo" alt=""></button>
+      <figcaption id="photo-caption"></figcaption>
+    </figure>
+  </dialog>
+  <audio id="audio" src="music.mp3" preload="metadata" loop
+         data-opening="audio/opening.mp3" data-pine="audio/pine.mp3" data-rose="audio/rose.mp3"
+         data-ice="audio/ice.mp3" data-gold="audio/gold.mp3" data-violet="audio/violet.mp3"></audio>
+</body>
+</html>
