@@ -14,6 +14,8 @@
 
 ## 在手机上看
 
+分享至豆包等单页平台时，请解压新版 `christmas-2026.zip`，把里面的 `christmas-2026.html` 作为完整页面重新发布，保留内嵌脚本。旧分享页不会自动更新。使用源码部署时，请保留 `gesture-assets.js`，它与单文件版一样内含手势模型和 WebAssembly。更新模型后运行 `python build_portable.py` 重新生成这两个文件。
+
 - 把 `christmas-2026.html` 传到手机，在支持 WebGL 且允许执行本地网页脚本的浏览器打开。单文件已经包含字体、音乐和脚本。
 - 如果手机的文件预览只显示静态内容，解压项目，在已安装 Python 3 的 Windows 电脑上双击 `phone-preview.cmd`，手机连同一个 Wi-Fi，用 Safari 或 Chrome 打开命令窗口显示的地址。电脑需要保持窗口开启。
 - 手机上可拖动旋转、双指缩放，或在右上角切换配色与设置祝福信。

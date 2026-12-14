@@ -3,6 +3,7 @@
 from base64 import b64encode
 from pathlib import Path
 import re
+import json
 
 
 root = Path(__file__).resolve().parent
@@ -26,6 +27,12 @@ runtime = ('window.winterVision = { HandLandmarker: (() => {\n' + vision +
            '})(), wasmFactory: (() => {\n' + wasm_loader + '\nreturn ModuleFactory;\n})() };\n')
 (root / 'vendor/vision-runtime.js').write_text(runtime, encoding='utf-8')
 
+# Single-page hosts inline script tags but may discard .task and .wasm files.
+models = {name: b64encode((root / 'vendor' / 'vision' / name).read_bytes()).decode('ascii')
+          for name in ['vision_wasm_nosimd_internal.wasm', 'hand_landmarker.task']}
+(root / 'gesture-assets.js').write_text(
+    'window.winterGestureAssets = ' + json.dumps(models, indent=2) + ';\n', encoding='ascii')
+
 page = read('index.html')
 style = read('style.css').replace('fonts/InstrumentSerif-Italic.ttf',
                                   data_uri('fonts/InstrumentSerif-Italic.ttf', 'font/ttf'))
@@ -36,13 +43,7 @@ page = re.sub(r'"(audio/[a-z]+\.mp3)"', lambda match: '"' + data_uri(match[1], '
 paths = re.findall(r'<script defer src="([^"]+)"></script>', page)
 page = re.sub(r'\n\s*<script defer src="[^"]+"></script>', '', page)
 scripts = '\n'.join('<script>\n' + re.sub(r'</script', r'<\\/script', read(path), flags=re.I) + '\n</script>' for path in paths)
-models = ['vision_wasm_nosimd_internal.wasm', 'hand_landmarker.task']
-assets = ['<template id="gesture-assets">']
-for name in models:
-    encoded = b64encode((root / 'vendor' / 'vision' / name).read_bytes()).decode('ascii')
-    assets.append(f'<span data-file="{name}">{encoded}</span>')
-assets.append('</template>')
-page = page.replace('</body>', '\n'.join(assets) + '\n' + scripts + '\n</body>')
+page = page.replace('</body>', scripts + '\n</body>')
 
 licenses = '\n\n'.join(read(path) for path in
                         ['vendor/LICENSE-three.txt', 'fonts/OFL.txt', 'fonts/LongCang-OFL.txt', 'vendor/vision/LICENSE.txt'])

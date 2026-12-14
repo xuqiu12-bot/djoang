@@ -50,26 +50,39 @@
   function loadTracker() {
     if (loadingTracker) return loadingTracker;
     loadingTracker = (async () => {
-      const packed = document.querySelector('#gesture-assets');
-      const base = new URL('vendor/vision/', document.baseURI);
+      // The deferred data script can still be downloading on a slow connection.
+      if (!window.winterGestureAssets && document.readyState !== 'complete' &&
+          document.querySelector('script[src$="gesture-assets.js"]')) {
+        await new Promise(resolve => window.addEventListener('load', resolve, {once: true}));
+      }
+      const packed = window.winterGestureAssets;
       async function asset(name) {
-        if (packed) {
-          const node = packed.content.querySelector(`[data-file="${name}"]`);
-          if (!node) throw new Error(`缺少 ${name}`);
-          const data = atob(node.textContent.trim());
-          const bytes = new Uint8Array(data.length);
-          for (let i = 0; i < data.length; i += 1) bytes[i] = data.charCodeAt(i);
-          return bytes;
+        let bytes;
+        if (packed?.[name]) {
+          const encoded = packed[name];
+          if (Uint8Array.fromBase64) bytes = Uint8Array.fromBase64(encoded);
+          else {
+            const padding = encoded.endsWith('==') ? 2 : encoded.endsWith('=') ? 1 : 0;
+            bytes = new Uint8Array(encoded.length / 4 * 3 - padding);
+            for (let offset = 0; offset < encoded.length; offset += 65536) {
+              const chunk = atob(encoded.slice(offset, offset + 65536));
+              for (let i = 0; i < chunk.length; i++) bytes[offset / 4 * 3 + i] = chunk.charCodeAt(i);
+            }
+          }
+        } else {
+          const response = await fetch(new URL('vendor/vision/' + name, document.baseURI));
+          if (!response.ok) throw new Error(`HTTP ${response.status} · ${name}`);
+          bytes = new Uint8Array(await response.arrayBuffer());
         }
-        const response = await fetch(new URL(name, base));
-        if (!response.ok) throw new Error(`HTTP ${response.status} · ${name}`);
-        return new Uint8Array(await response.arrayBuffer());
+        const signature = name.endsWith('.wasm') ? [0, 97, 115, 109] : [0, 0, 80, 75];
+        if (!signature.every((value, i) => bytes[i] === value)) throw new Error('分享页缺少有效的手势资源');
+        return bytes;
       }
       let phase = '读取识别组件';
       try {
         const { HandLandmarker, wasmFactory } = window.winterVision || {};
         if (!HandLandmarker || !wasmFactory) throw new Error('缺少浏览器识别组件，请重新下载完整项目');
-        if (!packed && location.protocol === 'file:') throw new Error('请从启动器打开 localhost，或打开单文件 christmas-2026.html');
+        if (!packed && location.protocol === 'file:') throw new Error('请打开完整的 christmas-2026.html');
         phase = '读取手部模型文件';
         const [model, wasmBinary] = await Promise.all([asset('hand_landmarker.task'), asset('vision_wasm_nosimd_internal.wasm')]);
         phase = '初始化浏览器识别引擎';
@@ -80,6 +93,7 @@
           canvas: modelCanvas, baseOptions: {modelAssetBuffer: model, delegate: 'CPU'}, runningMode: 'VIDEO', numHands: 1,
           minHandDetectionConfidence: .58, minHandPresenceConfidence: .56, minTrackingConfidence: .55,
         });
+        window.winterGestureAssets = undefined;
       } catch (error) {
         throw new Error(`${phase}失败（${error?.message || error?.type || String(error)}）`);
       } finally {
@@ -133,14 +147,14 @@
     switch (error.name) {
       case 'NotAllowedError':
       case 'SecurityError':
-        return '浏览器或系统拒绝了相机权限。请在 Chrome 或 Edge 的站点权限中允许相机。';
+        return '相机权限被拒绝。请在系统和浏览器的网站设置中允许使用相机。';
       case 'NotFoundError':
         return '没有找到相机。请连接摄像头，或检查系统是否启用了相机。';
       case 'NotReadableError':
       case 'AbortError':
         return '相机无法取流。请关闭其他正在使用相机的软件，再重新开启手势。';
       default:
-        return '相机启动失败。请检查系统相机设置，再用 Chrome 或 Edge 试一次。';
+        return '相机启动失败。请检查相机设置，再用系统浏览器重试。';
     }
   }
 
@@ -168,13 +182,13 @@
 
   async function start() {
     if (!navigator.mediaDevices?.getUserMedia) {
-      show(isSecureContext ? '当前浏览器没有开放摄像头接口。请用 Chrome 或 Edge 打开，或运行 camera-preview.cmd。'
-        : '相机需要 HTTPS 或 localhost。电脑可双击 camera-preview.cmd 打开。', 'camera-unavailable');
+      show(isSecureContext ? '当前浏览器不支持相机。请用系统浏览器打开链接。'
+        : '使用相机需要 HTTPS 链接或 localhost。', 'camera-unavailable');
       return;
     }
     const cameraPolicy = document.permissionsPolicy || document.featurePolicy;
     if (cameraPolicy?.allowsFeature?.('camera') === false) {
-      show('当前页面禁止使用相机。请在 Chrome 或 Edge 中直接打开，或运行 camera-preview.cmd。', 'camera-policy');
+      show('当前页面禁止使用相机。请在系统浏览器中直接打开链接。', 'camera-policy');
       return;
     }
     active = true;
@@ -207,9 +221,7 @@
       if (step === 'camera') stop(cameraProblem(error), 'camera-error');
       else if (step === 'video') stop('相机权限已允许，但没有读到画面。请关闭其他占用相机的应用后重试。', 'video-error');
       else {
-        const guidance = location.hostname === 'localhost' || location.hostname === '127.0.0.1'
-          ? '请把这条错误发给我。' : '请用项目内的 camera-preview.cmd 在 Chrome 或 Edge 中重试。';
-        stop(`相机已打开。${error.message.slice(0, 175)}。${guidance}`, 'model-error');
+        stop('手势资源加载失败，相机已关闭。请刷新重试，或打开完整的单文件版。', 'model-error');
       }
     }
   }
